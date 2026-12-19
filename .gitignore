@@ -1,0 +1,32 @@
+# 1-install.cmd 安裝的程式
+/basalt/
+/ffmpeg/
+/cuda/
+
+# 2-download.cmd 下載的模型（每個約 123 GiB）與 Hugging Face 的下載快取
+/models/
+*.basalt
+
+# 3-start.cmd 產生的本機設定與祕密
+/basalt_config.json
+/api_key.txt
+
+# Basalt 伺服器寫的使用量統計 (basalt_config.totals.json 等)
+/*.totals.json
+/*.totals.*.json
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+
+# Basalt 執行時可能產生的檔案
+basalt-traces/
+*.log
+
+# 系統與編輯器
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/

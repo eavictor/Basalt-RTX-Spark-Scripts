@@ -1,0 +1,3 @@
+# Windows scripts: keep CRLF in the repo as-is (also correct in GitHub zip downloads)
+*.cmd -text
+*.ps1 -text

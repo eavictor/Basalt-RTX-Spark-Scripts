@@ -35,7 +35,8 @@ rem ----- 預設啟動參數 (選模型後依模型調整 ALIAS、KV、VISION、
 set "ALIAS=qwen3.8-fn-uncensored"
 set "MAX_CONTEXT=262144"
 set "CTX_MAX=262144"
-set "MAX_RUNNING=1"
+rem 2 個就好，留記憶體給同一台上的其他模型 (例如 Qwen-ASR)
+set "MAX_RUNNING=2"
 set "KV=int8"
 set "PORT=8080"
 rem 0.0.0.0 = 區網也能連 (一定要有 API key，下面會自動產生)；127.0.0.1 = 只有本機
@@ -110,6 +111,7 @@ if not errorlevel 1 (
     set "VISION=off"
     set "CTX_MAX=1048576"
     set "MAX_CONTEXT=131072"
+    set "MAX_RUNNING=1"
     call :need_basalt 8 || goto :fail
 )
 echo [資訊] 模型: !MODEL_NAME! ^(!MODEL_FILE!^)

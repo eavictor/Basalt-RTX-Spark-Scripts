@@ -24,6 +24,8 @@ $KV_FULL_GIB    = 3.7     # 一個 262,144 tokens 對話的 int8 KV + 狀態
 $SAFETY_GIB     = 2.0     # 留給 prompt 讀取和突發需求
 $RAM_ENGINE_GIB = 8.7     # 引擎本身用的 RAM
 $RAM_SLOT_GIB   = 0.5     # 每多一個 slot 的 RAM
+$PAR_REC        = 2       # 建議的 parallel，留記憶體給同一台上的其他模型 (例如 Qwen-ASR)
+$PAR_ALONE      = 4       # 單獨跑 (沒有其他模型) 時可以設到的 parallel
 $RAM_KEEP_GIB   = 2.0     # Basalt 預設留給系統的 RAM (ram-reserve-mib 2048)
 
 function Format-GiB([double]$v) { '{0:N1} GiB' -f $v }
@@ -134,11 +136,14 @@ if (-not $gpuName) {
     $gpuPar = [math]::Max(1, [math]::Floor($spare / $KV_FULL_GIB))
     $ramPar = [math]::Max(1, 1 + [math]::Floor(($ramAvail - $RAM_ENGINE_GIB - $RAM_KEEP_GIB) / $RAM_SLOT_GIB))
     $maxPar = [math]::Min([math]::Min($gpuPar, $ramPar), $PAR_MAX)
-    $par    = [math]::Max(1, [math]::Min(4, [math]::Floor($maxPar / 2)))
+    $par    = [math]::Min($PAR_REC, $maxPar)
     $notes += ('全部 experts 都放得進 GPU，載入後約剩 {0} 可給 KV。' -f (Format-GiB ($gpuGiB - $GPU_USED_GIB)))
     $notes += ('每個 262,144 tokens 的完整對話約 {0}，GPU 記憶體最多夠 {1} 個對話同時用到滿長度。' -f (Format-GiB $KV_FULL_GIB), $gpuPar)
     $notes += ('RAM：引擎本身約用 {0}，每多一個 slot 約再 {1}，RAM 最多夠 {2} 個 slot。' -f (Format-GiB $RAM_ENGINE_GIB), (Format-GiB $RAM_SLOT_GIB), $ramPar)
-    $notes += ('兩者取小，這台最多約 {0} 個；建議值只用一半，留空間給讀長 prompt 和其他程式。' -f $maxPar)
+    $notes += ('兩者取小，這台最多約 {0} 個；建議 {1}，留記憶體給其他模型 (例如 Qwen-ASR) 和其他程式。' -f $maxPar, $par)
+    if ($gpuPar -ge $PAR_ALONE) {
+        $notes += ('單獨跑 (沒有同時開其他模型) 時，parallel 可以設到 {0}。' -f $PAR_ALONE)
+    }
 } elseif (($gpuGiB + [math]::Max(0, $ramAvail - $RAM_ENGINE_GIB - $RAM_KEEP_GIB)) -ge $GPU_NEED_GIB) {
     # GPU 放不下全部 experts，其餘放 RAM (例如 32 GB 顯卡 + 大 RAM)
     $maxPar = [math]::Max(1, [math]::Min($PAR_MAX, [math]::Floor(($gpuGiB * 0.25) / $KV_FULL_GIB)))

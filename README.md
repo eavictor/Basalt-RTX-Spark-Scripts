@@ -5,6 +5,8 @@
 - [klee100/Qwen3.8-Flash-Next-Uncensored-Basalt](https://huggingface.co/klee100/Qwen3.8-Flash-Next-Uncensored-Basalt)（DQ8、DQ6_K，支援圖片和影片）
 - [disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G](https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G)（只有文字，需要 Basalt 0.8.0 以上）
 
+需要語音轉文字的話，可以搭配 [Qwen-ASR-Server](https://github.com/eavictor/Qwen-ASR-Server)，在同一台 RTX Spark 上一起跑（見[配套的語音服務](#配套的語音服務)）。
+
 | 腳本 | 用途 |
 |---|---|
 | `1-install.cmd` | 下載最新的 Basalt release（自動判斷 x64 / ARM64），裝到 `basalt\`，建立 Python 環境，安裝影片輸入要用的 FFmpeg，沒有 cuBLAS 就自動下載，並把 `basalt\bin`、`ffmpeg\bin`、`cuda\bin` 加入使用者 PATH |
@@ -102,9 +104,9 @@ Qwen 的建議值，算法用的是這個模型在 RTX Spark 上實際載入時 
 
 - **GPU**：全部 experts 放進 GPU 後約用掉 72 GiB。每個 262,144 tokens 的完整對話，int8 KV 加狀態約 3.7 GiB。剩下的 GPU 記憶體夠幾個完整對話，就是 GPU 的上限。
 - **RAM**：引擎本身約用 8.7 GiB，每多一個 slot 約再用 0.5 GiB。剩下的 RAM 夠幾個 slot，就是 RAM 的上限。如果偵測時伺服器正在跑，會把它用掉的 RAM 加回來再算。
-- **建議值**：兩個上限取小的那個當作「這台最多」，parallel 建議用它的一半，最多 4。GPU 放不下全部 experts 時，parallel 建議 1；連 RAM 都不夠時，context 建議降到 65,536。
+- **建議值**：兩個上限取小的那個當作「這台最多」，parallel 建議 2（這台最多只有 1 時就是 1），留記憶體給同一台上的其他模型，例如 [Qwen-ASR-Server](#配套的語音服務)。單獨跑、沒有同時開其他模型時，RTX Spark 可以設到 4；如果 3-start 警告超過估計上限，代表當下空閒的 RAM 偏少，仍然可以用。GPU 放不下全部 experts 時，parallel 建議 1；連 RAM 都不夠時，context 建議降到 65,536。
 
-以 96 GiB GPU 記憶體、Windows 可用 RAM 約 30 GiB 的 RTX Spark 為例：GPU 夠 5 個完整對話，RAM 大約夠 3 個（看其他程式用掉多少），建議 context 262,144、parallel 1。
+以 96 GiB GPU 記憶體、Windows 可用 RAM 約 30 GiB 的 RTX Spark 為例：GPU 夠 5 個完整對話，RAM 大約夠 3 個（看其他程式用掉多少），建議 context 262,144、parallel 2。
 
 DeepSeek 的建議值：模型 212 GiB，RTX Spark 的 GPU 記憶體和 RAM 加起來放不下，腳本會估計大約多少 experts 要從 SSD 讀（RTX Spark 約 120 GiB）。每個請求用到的 experts 不同，同時跑多個會互相搶 SSD，所以 parallel 建議 1、最多約 4；context 建議 131,072。速度主要看 SSD，模型請放在最快的 NVMe 上。
 
@@ -171,6 +173,19 @@ Basalt 的 API key 只能從命令列給，不能寫在 `basalt_config.json` 裡
 
 不需要圖片和影片的話，把 `3-start.cmd` 開頭的 `VISION` 改成 `off`，或把設定檔裡的 `vision` 改成 `off`。
 
+## 配套的語音服務
+
+[Qwen-ASR-Server](https://github.com/eavictor/Qwen-ASR-Server) 是語音轉文字的 API（相容 OpenAI 格式，預設 port 8081），可以和 Basalt 在同一台 RTX Spark 上一起跑。它是另一個專案，安裝和使用方式請看它的 README。
+
+要不要一起跑，差別在 Basalt 的 parallel（以 Qwen DQ8、96 GiB GPU 記憶體估算）：
+
+| 跑法 | parallel | GPU 記憶體最高約 |
+|---|---|---|
+| 只跑 Basalt | 可以設到 4 | 87 GiB |
+| 和 Qwen-ASR-Server 一起跑 | 2（預設） | 88 GiB，其中語音服務轉錄時約 8.3 GiB |
+
+一起跑又設到 4 的話，最高約 95 GiB，幾乎沒有餘裕。要改 parallel，就改 `basalt_config.json` 的 `max-running`，再重新啟動 `3-start.cmd`。
+
 ## 解除安裝
 
 ```powershell
@@ -209,7 +224,7 @@ Basalt 的 API key 只能從命令列給，不能寫在 `basalt_config.json` 裡
       "model": "models/Qwen3.8-FN-Uncensored-NVFP4-DQ8.basalt",
       "alias": "qwen3.8-fn-uncensored",
       "max-context": 262144,
-      "max-running": 1,
+      "max-running": 2,
       "kv": "int8",
       "vision": "dynamic"
     }
@@ -221,7 +236,7 @@ Basalt 的 API key 只能從命令列給，不能寫在 `basalt_config.json` 裡
 | 設定 | 值 | 說明 |
 |---|---|---|
 | `max-context` | 262144 | context 長度。超過 32,768 時 Basalt 用 elastic KV，用到才配置記憶體 |
-| `max-running` | 1 | parallel：同時處理的請求數 |
+| `max-running` | 2 | parallel：同時處理的請求數 |
 | `kv` | `int8` | KV cache 格式，記憶體只要 `fp16` 的一半。想要最高精度可以改成 `fp16` |
 | `vision` | `dynamic` | 圖片與影片輸入，`off` 關閉（見[圖片與影片輸入](#圖片與影片輸入)） |
 | `host` | `0.0.0.0` | 區網也能連，需要 API key（見[區網使用](#區網使用)）。改成 `127.0.0.1` 就只有本機能連 |

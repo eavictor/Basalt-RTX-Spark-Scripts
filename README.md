@@ -4,6 +4,8 @@
 
 - [klee100/Qwen3.8-Flash-Next-Uncensored-Basalt](https://huggingface.co/klee100/Qwen3.8-Flash-Next-Uncensored-Basalt)（DQ8、DQ6_K，支援圖片和影片）
 - [disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G](https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G)（只有文字，需要 Basalt 0.8.0 以上）
+- [nokeepai/Hy4.1-flash-Unbound-v1.0-Basalt](https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0-Basalt)（支援圖片，沒有影片，需要 Basalt 0.12.0 以上）
+- [Provider/Hy4.1-flash-Uncensored-Basalt](https://huggingface.co/Provider/Hy4.1-flash-Uncensored-Basalt)（NVFP4，內含 DFly2.1 加速，支援圖片，沒有影片，需要 Basalt 0.12.0 以上）
 
 需要語音轉文字的話，可以搭配 [Qwen-ASR-Server](https://github.com/eavictor/Qwen-ASR-Server)，在同一台 RTX Spark 上一起跑（見[配套的語音服務](#配套的語音服務)）。
 
@@ -20,7 +22,7 @@
 - NVIDIA Blackwell GPU：x64 需要 RTX 50 系列等 sm_120 顯卡；ARM64 是 RTX Spark 內建 GPU（sm_121）
 - NVIDIA 驅動：x64 用 R580 以上的新版驅動；ARM64 需要 R616 以上
 - CUDA 13 的 cuBLAS（`cublas64_13.dll`、`cublasLt64_13.dll`）。**不用自己裝 CUDA Toolkit**：沒有的話 `1-install.cmd` 會自動下載
-- 磁碟空間：Qwen 每個約 123 GiB，DeepSeek 約 212 GiB，全部約 458 GiB
+- 磁碟空間：Qwen 每個約 123 GiB，DeepSeek 約 212 GiB，Hy4.1-flash 每個約 146～148 GiB，全部約 752 GiB
 - 網路連線（GitHub、Hugging Face、astral.sh）
 
 `curl.exe`、`tar.exe` 和 PowerShell 是 Windows 內建的。`uv`、FFmpeg 和 cuBLAS 如果還沒裝，`1-install.cmd` 會自動安裝。
@@ -56,10 +58,12 @@
 
 | 選項 | 檔案 | 大小 | 說明 |
 |---|---|---:|---|
-| 1（預設） | `Qwen3.8-FN-Uncensored-NVFP4-DQ8.basalt` | 123.3 GiB | dense 權重用 Q8_0，精度略高，速度較慢 |
-| 2 | `Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt` | 122.6 GiB | dense 權重用 Q6_K，速度較快 |
-| 3 | `DeepSeek-V4.1-Flash-1214-abliterated-Mix-128G.basalt` | 211.9 GiB | DeepSeek V4.1 Flash 1214，只有文字，context 最長 1,048,576，需要 Basalt 0.8.0 以上。RTX Spark 放不下整個模型，一部分 experts 會從 SSD 讀，速度較慢 |
-| a | 全部 | 約 458 GiB | |
+| 1（預設） | `Qwen3.8-FN-Uncensored-NVFP4-DQ8.basalt` | 123.3 GiB | 精度較高，速度較慢。輸入：文字、圖片、影片。Context：262,144 |
+| 2 | `Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt` | 122.6 GiB | 精度略低，速度較快。輸入：文字、圖片、影片。Context：262,144 |
+| 3 | `DeepSeek-V4.1-Flash-1214-abliterated-Mix-128G.basalt` | 211.9 GiB | 部分 experts 從 SSD 讀取，速度較慢。輸入：文字。Context：1,048,576。Basalt 0.8.0 以上 |
+| 4 | `Hy4.1-flash-Unbound-v1.0-NKQ-NVFP4.basalt` | 146.3 GiB | 拒答率較低，GPU 記憶體約 86 GiB。輸入：文字、圖片。Context：1,048,576。Basalt 0.12.0 以上 |
+| 5 | `Hy4.1-flash-Uncensored-NVFP4.basalt` | 147.9 GiB | 含 DFly2.1 加速，速度較快，GPU 記憶體約 86 GiB。輸入：文字、圖片。Context：1,048,576。Basalt 0.12.0 以上 |
+| a | 全部 | 約 752 GiB | |
 
 可以選多個，用空白或逗號分開，例如 `1 3`。不想看選單的話可以直接帶參數，例如 `.\2-download.cmd 1 3`。下載前會先檢查磁碟空間。
 
@@ -67,7 +71,7 @@
 
 > 不用 `hf download` 的原因：超過 50 GB 的檔案它只能用 Xet 下載，一次寫大約 1 GB、中間會停很久，看起來像卡住，而且中斷後會從頭重新下載。
 
-> 這些模型都已經移除安全對齊（abliterated / uncensored），會回答原版會拒絕的要求。它們是給研究用的，使用方式由你自己負責。詳情請看模型卡：[Qwen3.8](https://huggingface.co/klee100/Qwen3.8-Flash-Next-Uncensored-Basalt)、[DeepSeek](https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G)。
+> 這些模型都已經移除安全對齊（abliterated / uncensored），會回答原版會拒絕的要求。它們是給研究用的，使用方式由你自己負責。詳情請看模型卡：[Qwen3.8](https://huggingface.co/klee100/Qwen3.8-Flash-Next-Uncensored-Basalt)、[DeepSeek](https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G)、[Hy4.1-flash Unbound](https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0-Basalt)、[Hy4.1-flash Uncensored](https://huggingface.co/Provider/Hy4.1-flash-Uncensored-Basalt)。
 
 ### 3. 啟動
 
@@ -83,14 +87,14 @@
 4. 依模型產生 `basalt_config.json`（見下表）
 5. 在桌面建立「Basalt LLM」捷徑
 
-| | Qwen3.8 Flash-Next | DeepSeek V4.1 Flash |
-|---|---|---|
-| 模型名稱（`alias`） | `qwen3.8-fn-uncensored` | `deepseek-v4.1-flash-abliterated` |
-| KV | `int8` | `fp8` |
-| 圖片與影片（`vision`） | `dynamic` | `off`（模型沒有） |
-| context 上限 | 262,144 | 1,048,576 |
-| context 建議 | 依記憶體算，RTX Spark 是 262,144 | 131,072（模型作者測過的長度） |
-| Basalt 版本 | 0.7.3 以上 | 0.8.0 以上（太舊會叫你先跑 `1-install.cmd`） |
+| | Qwen3.8 Flash-Next | DeepSeek V4.1 Flash | Hy4.1-flash |
+|---|---|---|---|
+| 模型名稱（`alias`） | `qwen3.8-fn-uncensored` | `deepseek-v4.1-flash-abliterated` | `hy4.1-flash-unbound` 或 `hy4.1-flash-uncensored` |
+| KV | `int8` | `fp8` | `int8` |
+| 圖片與影片（`vision`） | `dynamic` | `off`（模型沒有） | `dynamic`（只有圖片） |
+| context 上限 | 262,144 | 1,048,576 | 1,048,576 |
+| context 建議 | 依記憶體算，RTX Spark 是 262,144 | 131,072（模型作者測過的長度） | 131,072 |
+| Basalt 版本 | 0.7.3 以上 | 0.8.0 以上 | 0.12.0 以上 |
 
 ### 併發與 context 長度
 
@@ -109,6 +113,8 @@ Qwen 的建議值，算法用的是這個模型在 RTX Spark 上實際載入時 
 以 96 GiB GPU 記憶體、Windows 可用 RAM 約 30 GiB 的 RTX Spark 為例：GPU 夠 5 個完整對話，RAM 大約夠 3 個（看其他程式用掉多少），建議 context 262,144、parallel 2。
 
 DeepSeek 的建議值：模型 212 GiB，RTX Spark 的 GPU 記憶體和 RAM 加起來放不下，腳本會估計大約多少 experts 要從 SSD 讀（RTX Spark 約 120 GiB）。每個請求用到的 experts 不同，同時跑多個會互相搶 SSD，所以 parallel 建議 1、最多約 4；context 建議 131,072。速度主要看 SSD，模型請放在最快的 NVMe 上。
+
+Hy4.1-flash 的建議值：context 131,072、parallel 1。NVFP4 版載入約用 86 GiB（同大小的模型檔在別的 96 GB 顯卡上的實測，RTX Spark 沒有實測過），96 GiB 放得下，但剩下的空間不多，不建議和 [Qwen-ASR-Server](#配套的語音服務) 一起跑。所有 slot 共用一個 `max-context` 大小的 KV pool。context 開到 1,048,576 時 KV 約 9.0 GiB，會把一部分 experts 擠到 RAM，速度變慢。
 
 輸入 context 時可以寫 `128k`（等於 131,072）。parallel 輸入超過估計上限時會警告，但還是可以用。
 

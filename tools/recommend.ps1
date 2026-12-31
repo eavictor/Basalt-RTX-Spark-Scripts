@@ -125,6 +125,49 @@ if ((Split-Path -Leaf $Model) -like 'DeepSeek*') {
     exit 0
 }
 
+# ======================================================================
+# Hy4.1-flash (Basalt 0.12.0 docs/models/hy41-flash.md、hy4-flash.md)
+#   - NVFP4：同大小的模型檔在 96 GB 顯卡上載入後實測約 86 GiB (別人的實測，不是 RTX Spark)
+#   - Engram 表 59 GiB 留在模型檔，執行時從 SSD 讀，不佔 RAM
+#   - int8 KV 每個位置約 9.2 KB (131,072 約 1.1 GiB)，KV pool 只夠一個滿長度的對話，由所有 slot 共用
+#   - KV 變大時 experts 會讓出 GPU 記憶體，改放 RAM
+# ======================================================================
+if ((Split-Path -Leaf $Model) -like 'Hy4.1*') {
+    $HY_CTX_MAX = 1048576
+    $HY_GPU_GIB = 86.0
+    $ctx = 131072; $par = 1; $maxPar = 4; $notes = @()
+    if (-not $gpuName) {
+        $notes += '偵測不到 NVIDIA GPU，先用保守的預設值。請確認驅動已安裝。'
+    } elseif ($gpuGiB -ge ($HY_GPU_GIB + $SAFETY_GIB)) {
+        $notes += ('全部 experts 應該放得進 GPU：載入約用 {0}，約剩 {1} 給 KV。' -f (Format-GiB $HY_GPU_GIB), (Format-GiB ($gpuGiB - $HY_GPU_GIB)))
+        $notes += '剩下的空間不多，不建議再同時跑其他模型 (例如 Qwen-ASR)。'
+    } else {
+        $maxPar = 1
+        $notes += ('GPU 放不下全部 experts (約需 {0})，其餘會放在 RAM，RAM 不夠時從 SSD 讀，速度會變慢。' -f (Format-GiB $HY_GPU_GIB))
+    }
+    $notes += 'Context 建議 131,072：KV 約 1.1 GiB。開到 1,048,576 約 9.0 GiB，會把一部分 experts 擠到 RAM，速度變慢。'
+    $notes += 'Parallel 建議 1：所有 slot 共用一個 max-context 大小的 KV pool，開多個也不會有更多 context。'
+    $notes += '支援圖片，沒有影片輸入。Engram 表 (59 GiB) 執行時從 SSD 讀，模型請放在最快的 NVMe SSD 上。'
+
+    $line = '=' * 60
+    Write-Host ''
+    Write-Host $line
+    Write-Host ' 引擎與模型的上限'
+    Write-Host $line
+    Write-Host (' 併發 (parallel / max-running)：Basalt 支援 1 ~ {0}，預設 1。' -f $PAR_MAX)
+    Write-Host '   併發只在多人或多個程式同時呼叫時有用，不會讓單一對話變快。'
+    Write-Host (' Context 長度 (max-context)：Hy4.1-flash 最長 {0:N0} tokens。' -f $HY_CTX_MAX)
+    Write-Host ''
+    Write-Env
+    Write-Host ' 建議'
+    Write-Host $line
+    foreach ($n in $notes) { Write-Host (' - ' + $n) }
+    Write-Host (' => context {0:N0}，parallel {1} (這台最多約 {2})' -f $ctx, $par, $maxPar)
+    Write-Host $line
+    [IO.File]::WriteAllText($OutFile, ('{0},{1},{2}' -f $ctx, $par, $maxPar))
+    exit 0
+}
+
 # ---------- 計算 ----------
 $ctx = $CTX_MAX; $par = 1; $maxPar = 1; $notes = @()
 

@@ -23,7 +23,9 @@ rem  用法: 2-download.cmd            (互動選單)
 rem        2-download.cmd 1          (直接選，可以多個: "1 3"、"1,3"；a = 全部)
 rem    1 = Qwen3.8 Flash-Next Uncensored DQ8
 rem    2 = Qwen3.8 Flash-Next Uncensored DQ6_K
-rem    3 = DeepSeek V4.1 Flash 1214 abliterated Mix-128G (需要 Basalt 0.8.0 以上)
+rem    3 = DeepSeek V4.1 Flash 1214 abliterated Mix-128G
+rem    4 = Hy4.1-flash Unbound v1.0 NKQ-NVFP4
+rem    5 = Hy4.1-flash Uncensored NVFP4 + DFly2.1
 rem ============================================================
 
 set "REPO1=klee100/Qwen3.8-Flash-Next-Uncensored-Basalt"
@@ -35,6 +37,12 @@ set "NEED2=123"
 set "REPO3=disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-128G"
 set "FILE3=DeepSeek-V4.1-Flash-1214-abliterated-Mix-128G.basalt"
 set "NEED3=213"
+set "REPO4=nokeepai/Hy4.1-flash-Unbound-v1.0-Basalt"
+set "FILE4=Hy4.1-flash-Unbound-v1.0-NKQ-NVFP4.basalt"
+set "NEED4=147"
+set "REPO5=Provider/Hy4.1-flash-Uncensored-Basalt"
+set "FILE5=Hy4.1-flash-Uncensored-NVFP4.basalt"
+set "NEED5=148"
 rem NEEDx = 每個檔案約需要的空間 (GiB)
 
 set "ROOT=%~dp0"
@@ -54,19 +62,28 @@ echo  可下載的模型
 echo  ------------------------------------------------------------
 echo   1^) Qwen3.8 Flash-Next Uncensored  DQ8          123.3 GiB
 echo      %FILE1%
-echo      dense 權重 Q8_0，精度略高、速度較慢。支援圖片和影片輸入
+echo      精度較高，速度較慢。輸入: 文字、圖片、影片。Context: 262,144
+echo.
 echo   2^) Qwen3.8 Flash-Next Uncensored  DQ6_K        122.6 GiB
 echo      %FILE2%
-echo      dense 權重 Q6_K，速度較快。支援圖片和影片輸入
+echo      精度略低，速度較快。輸入: 文字、圖片、影片。Context: 262,144
+echo.
 echo   3^) DeepSeek V4.1 Flash 1214 abliterated  Mix-128G  211.9 GiB
 echo      %FILE3%
-echo      只有文字 ^(沒有圖片和影片輸入^)，context 最長 1,048,576。需要 Basalt 0.8.0 以上。
-echo      RTX Spark 放不下整個模型，一部分 experts 會從 SSD 讀，速度較慢
-echo   a^) 全部 ^(約 458 GiB^)
+echo      部分 experts 從 SSD 讀取，速度較慢。輸入: 文字。Context: 1,048,576
+echo.
+echo   4^) Hy4.1-flash Unbound v1.0  NKQ-NVFP4        146.3 GiB
+echo      %FILE4%
+echo      拒答率較低，GPU 記憶體約 86 GiB。輸入: 文字、圖片。Context: 1,048,576
+echo.
+echo   5^) Hy4.1-flash Uncensored  NVFP4 + DFly2.1    147.9 GiB
+echo      %FILE5%
+echo      含 DFly2.1 加速，速度較快，GPU 記憶體約 86 GiB。輸入: 文字、圖片。Context: 1,048,576
+echo.
+echo   a^) 全部 ^(約 752 GiB^)
 echo  ------------------------------------------------------------
-echo  可以選多個，用空白或逗號分開，例如: 1 3
-echo  注意: 這些都是移除安全對齊 ^(abliterated / uncensored^) 的模型，
-echo        請自行負責使用方式。
+echo  可複選，以空白或逗號分隔，例如: 1 3
+echo  注意: 以上模型皆已移除安全對齊，使用者自負責任。
 echo.
 set /p "CHOICE=請選擇 [預設 1]: "
 if not defined CHOICE set "CHOICE=1"
@@ -75,15 +92,17 @@ if not defined CHOICE set "CHOICE=1"
 set "GET1=0"
 set "GET2=0"
 set "GET3=0"
+set "GET4=0"
+set "GET5=0"
 set "BAD="
 for %%C in (%CHOICE:,= %) do (
-    if "%%C"=="1" (set "GET1=1") else if "%%C"=="2" (set "GET2=1") else if "%%C"=="3" (set "GET3=1") else if /i "%%C"=="a" (set "GET1=1" & set "GET2=1" & set "GET3=1") else set "BAD=%%C"
+    if "%%C"=="1" (set "GET1=1") else if "%%C"=="2" (set "GET2=1") else if "%%C"=="3" (set "GET3=1") else if "%%C"=="4" (set "GET4=1") else if "%%C"=="5" (set "GET5=1") else if /i "%%C"=="a" (set "GET1=1" & set "GET2=1" & set "GET3=1" & set "GET4=1" & set "GET5=1") else set "BAD=%%C"
 )
 if defined BAD (
     echo [錯誤] 無效的選擇: %BAD%
     goto :fail
 )
-if "%GET1%%GET2%%GET3%"=="000" (
+if "%GET1%%GET2%%GET3%%GET4%%GET5%"=="00000" (
     echo [錯誤] 沒有選擇任何模型。
     goto :fail
 )
@@ -95,6 +114,8 @@ set /a NEED=0
 if "%GET1%"=="1" if not exist "%MODELS%\%FILE1%" set /a NEED+=NEED1
 if "%GET2%"=="1" if not exist "%MODELS%\%FILE2%" set /a NEED+=NEED2
 if "%GET3%"=="1" if not exist "%MODELS%\%FILE3%" set /a NEED+=NEED3
+if "%GET4%"=="1" if not exist "%MODELS%\%FILE4%" set /a NEED+=NEED4
+if "%GET5%"=="1" if not exist "%MODELS%\%FILE5%" set /a NEED+=NEED5
 set "FREE="
 for /f "delims=" %%F in ('powershell -NoProfile -Command "[math]::Floor((Get-Item -LiteralPath '%MODELS%').PSDrive.Free/1GB)" ^<NUL') do set "FREE=%%F"
 if defined FREE (
@@ -111,6 +132,8 @@ rem ---------- 下載 ----------
 if "%GET1%"=="1" call :download "%REPO1%" "%FILE1%" || goto :fail
 if "%GET2%"=="1" call :download "%REPO2%" "%FILE2%" || goto :fail
 if "%GET3%"=="1" call :download "%REPO3%" "%FILE3%" || goto :fail
+if "%GET4%"=="1" call :download "%REPO4%" "%FILE4%" || goto :fail
+if "%GET5%"=="1" call :download "%REPO5%" "%FILE5%" || goto :fail
 
 echo.
 echo [完成] 模型已下載到 %MODELS%

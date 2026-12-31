@@ -104,7 +104,7 @@ rem ---------- 依模型調整設定 ----------
 set "MODEL_NAME=Qwen3.8 Flash-Next Uncensored"
 echo !MODEL_FILE! | findstr /b /i "DeepSeek" >nul
 if not errorlevel 1 (
-    rem DeepSeek V4.1 Flash: 只有文字、KV 用 fp8、context 最長 1,048,576、需要 Basalt 0.8.0 以上
+    rem DeepSeek V4.1 Flash: 只有文字、KV 用 fp8、context 最長 1,048,576
     set "MODEL_NAME=DeepSeek V4.1 Flash abliterated"
     set "ALIAS=deepseek-v4.1-flash-abliterated"
     set "KV=fp8"
@@ -112,7 +112,19 @@ if not errorlevel 1 (
     set "CTX_MAX=1048576"
     set "MAX_CONTEXT=131072"
     set "MAX_RUNNING=1"
-    call :need_basalt 8 || goto :fail
+)
+echo !MODEL_FILE! | findstr /b /i "Hy4.1" >nul
+if not errorlevel 1 (
+    rem Hy4.1-flash: 有圖片、沒有影片 (vision 只能用 dynamic)、context 最長 1,048,576
+    set "MODEL_NAME=Hy4.1-flash Unbound"
+    set "ALIAS=hy4.1-flash-unbound"
+    echo !MODEL_FILE! | findstr /i "Uncensored" >nul && (
+        set "MODEL_NAME=Hy4.1-flash Uncensored"
+        set "ALIAS=hy4.1-flash-uncensored"
+    )
+    set "CTX_MAX=1048576"
+    set "MAX_CONTEXT=131072"
+    set "MAX_RUNNING=1"
 )
 echo [資訊] 模型: !MODEL_NAME! ^(!MODEL_FILE!^)
 
@@ -246,18 +258,6 @@ echo.
 echo [資訊] basalt 已結束 ^(代碼 %RC%^)。
 if not defined BASALT_NO_PAUSE pause
 exit /b %RC%
-
-:need_basalt
-rem 需要 Basalt 0.%1 以上 (看 basalt\VERSION.txt，例如 v0.8.0-windows-arm64)
-set "BV="
-if exist "%ROOT%\basalt\VERSION.txt" set /p BV=<"%ROOT%\basalt\VERSION.txt"
-set "BV_MINOR="
-for /f "tokens=2 delims=." %%V in ("!BV!") do set "BV_MINOR=%%V"
-if not defined BV_MINOR exit /b 0
-if !BV_MINOR! GEQ %1 exit /b 0
-echo [錯誤] 這個模型需要 Basalt 0.%1.0 以上，目前是 !BV!。
-echo        請先關掉正在執行的 basalt，再執行 1-install.cmd 更新。
-exit /b 1
 
 :firewall
 rem 區網要連進來，Windows 防火牆要允許這個 port (只開私人/網域網路，公用網路不開)
